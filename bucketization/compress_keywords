@@ -1,0 +1,28 @@
+snappy
+FTDCCompressor::getCompressedSamples
+deflate_slow                             # 
+grpc_core::HPackCompressor::Framer::Encode # gRPC's compressing encoding
+compress_block
+mongo::MessageCompressorRegistry
+deflateResetKeep
+deflateStateCheck
+build_tree
+gzip
+boost::iostreams::detail::zlib_base
+boost::iostreams
+__quicklistCompress
+lzf_compress
+raxCompressNode
+grpc_core::CompressionAlgorithmSet::CompressionAlgorithmSet # gRPC's code
+grpc_core::metadata_detail::SpecificStatefulCompressor
+grpc_core::metadata_detail::StatefulCompressor
+grpc_core::hpack_encoder_detail::Compressor
+grpc_core::DefaultCompressionAlgorithmFromChannelArgs
+grpc_core::LegacyCompressionFilter::LegacyCompressionFilter
+compress
+Compress
+crc32
+deflate
+zlib
+inflateEnd
+inflate

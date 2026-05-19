@@ -1,0 +1,42 @@
+Varint::Encode64
+mongo::(anonymous namespace)::encodeUserString# Entire function is a switch statement
+encoding/json.stateBeginValue            # Golang's code to scan a JSON, with the scanner starting with a value
+Document::Impl::getSerializedElement  
+BSONObj::getField  
+mutablebson::Element::getType  
+BSONObjBuilder::appendAs  
+mutablebson::Element::countChildren  
+BSONObjBuilderValueStream::endField   # Potentially a C-Library leaf function
+mongo::OpMsgBuilder:
+json_
+process_request_headers
+process_request_header
+ngx_http_parse
+ngx_http_process
+ngx_http_lua_content_by_chunk
+ngx_http_get_variable
+ngx_http_lua_unescape_uri
+ngx_http_lua_ngx_req_get_post_args
+ngx_http_lua_var_get
+ngx_http_chunked_create_trailers
+ngx_http_read_request_header
+ngx_http_create_request
+ngx_http_lua_content_phase_post_read
+ngx_http_do_read_client_request_body
+ngx_http_lua_read_bytes
+ngx_http_lua_parse_args
+ngx_http_read_client_request_body
+google::protobuf
+streamEncodeID
+lpCurrentEncodedSizeUnsafe
+grpc_core::URI::ToString
+grpc_core::HpackParseResult
+grpc_core::ParsedMetadata
+grpc_chttp2_header_parser_parse
+grpc::ProtoBufferReader
+grpc::GenericSerialize
+kvs_rpc::SetResponse::_InternalSerialize
+grpc_core::metadata_detail
+grpc_core::MessageSizeParsedConfig
+grpc_core::HPackParser
+grpc_metadata_batch::MetadataMap
