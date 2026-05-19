@@ -3,7 +3,7 @@
 
   
 
-`driver.py` is a comprehensive performance analysis tool that profiles application call chains and categorizes functions to identify optimization opportunities. It uses Linux `perf` to collect branch trace data and generates detailed visualizations to help understand where cycles are being spent.  
+`accelguide.py` is a comprehensive performance analysis tool that profiles application call chains and categorizes functions to identify optimization opportunities. It uses Linux `perf` to collect branch trace data and generates detailed visualizations to help understand where cycles are being spent.  
 
 ## Features
 
@@ -44,7 +44,7 @@ pip install matplotlib seaborn numpy
 ### Data Collection
 
 ```bash
-python  driver.py  --mode  collect  --pid <PID> --programName <NAME> --granularity  function
+python  accelguide.py  --mode  collect  --pid <PID> --programName <NAME> --granularity  function
 ```
 
 Arguments:
@@ -75,7 +75,7 @@ bucketization/
 2. Each keyword file should contain function names or patterns (one per line) that identify functions in that category. Lines starting with `#` are comments.
 3. To incrementally check how many functions have been categorized, run AccelGuide with:
 ```
-python3 driver.py --mode categorize --programName redis
+python3 accelguide.py --mode categorize --programName redis
 ```
 This command will produce a file called `uncategorized` in the root AccelGuide directory showing which functions are yet to be provided a category. Users can use the `uncategorized` file to assist with populating the category files. It also produces a report showing which category each function is categorized to, along with a summary:
 ```
@@ -102,7 +102,7 @@ Summary by Category:
 #### Analyze Existing Data
 
 ```bash
-python  driver.py  --mode  analyse  --programName <NAME>
+python  accelguide.py  --mode  analyse  --programName <NAME>
 ```
 This generates all analysis visualizations in the `results/` directory. Requires that the processed perf data file is present in the `data/` directory (e.g., `data/redis_function`)
 
@@ -110,14 +110,14 @@ This generates all analysis visualizations in the `results/` directory. Requires
 
 #### Collect data for multiple programs:
 ```bash
-python  driver.py  --mode  collect  --pid <PID1> --programName <NAME1> --granularity  function
-python  driver.py  --mode  collect  --pid <PID2> --programName <NAME2> --granularity  function
+python  accelguide.py  --mode  collect  --pid <PID1> --programName <NAME1> --granularity  function
+python  accelguide.py  --mode  collect  --pid <PID2> --programName <NAME2> --granularity  function
 ```
 
 #### Analyze all programs together:
 
 ```bash
-python  driver.py  --mode  analyse  --batch  --programs <NAME1> <NAME2> ...
+python  accelguide.py  --mode  analyse  --batch  --programs <NAME1> <NAME2> ...
 ```
 
 ## Output Files
