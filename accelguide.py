@@ -745,6 +745,11 @@ def tax_heatmap_batch(programs_chains_dict):
                     vmax=20, annot_kws={"size": 7}, ax=ax, cbar=False)
         ax.set_title(prog, fontsize=14)
     
+    # Add a shared colorbar for the batch figure.
+    if n_progs > 0:
+        first_heatmap = axes[0].collections[0]
+        fig.colorbar(first_heatmap, ax=axes, orientation='vertical', fraction=0.05, pad=0.04, label='Average hops')
+
     plt.tight_layout()
     os.makedirs("results", exist_ok=True)
     plt.savefig("results/batch_tax_heatmap.png", bbox_inches="tight")
