@@ -10,8 +10,8 @@ DATASET="$ROOT_DIR/kvs_client_grpc/build/kvs_dataset.data"
 DST_FILE="$ROOT_DIR/kvs_client_grpc/build/benchmark.dst"
 LOG_DIR="$ROOT_DIR/logs"
 FIFO_FILE="$ROOT_DIR/client.fifo"
-RECORD_INTERVAL=10
-BENCHMARK_CMD="benchmark 1 100 $DATASET $DST_FILE 20 10000"
+RECORD_INTERVAL=60
+BENCHMARK_CMD="benchmark 1 10000 $DATASET $DST_FILE 20 10000"
 MICA_THREADS="${MICA_THREADS:-4}"
 
 mkdir -p "$LOG_DIR"
@@ -51,7 +51,7 @@ check_perf_permissions() {
 
 run_accelguide() {
     check_perf_permissions
-    python3 "$ACCELGUIDE_PY" "$@"
+    sudo python3 "$ACCELGUIDE_PY" "$@"
 }
 
 if [[ ! -x "$CLIENT_BIN" ]]; then

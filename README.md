@@ -12,6 +12,7 @@ cd apps
 ./build_all.sh
 ./profile_servers.sh
 cd ..
+sudo chown -R <username> data
 python3 accelguide.py --mode=analyse --programs redis mica memcached --batch
 ```
 

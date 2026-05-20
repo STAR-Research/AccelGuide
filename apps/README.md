@@ -172,6 +172,7 @@ The `profile_servers.sh` script starts a server, connects the gRPC client, and c
 python3 accelguide.py --mode=analyse --programs redis mica memcached --batch
 ```
 
+Note: this script runs accelguide as root to collect data, so the perf data files in the `AccelGuide/data` directory are owned by root. To resolve any permission issues, just run `chown -R <username> data`.
 
 ## Notes
 
