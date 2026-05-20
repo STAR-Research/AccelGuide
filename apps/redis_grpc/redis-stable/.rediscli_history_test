@@ -1,0 +1,23 @@
+keys one
+keys two
+
+ey
+SET blah "myvalue"
+GET blah
+keys "1728313066"
+keys "1728313067"
+keys one
+keys two
+
+ey
+keys one
+keys two
+
+ey
+
+GET blah
+GET one
+
+GET one
+
+GET blahsuffix

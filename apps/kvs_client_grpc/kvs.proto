@@ -1,0 +1,37 @@
+package kvs_rpc;
+
+message SetRequest {
+    optional int32 timestamp=1;
+    optional bytes key=2;
+    optional bytes value=3;
+}
+
+message SetResponse {
+    optional int32 timestamp=1;
+    optional int32 status=2;
+}
+
+message GetRequest {
+    optional int32 timestamp=1;
+    optional string key=2;
+}
+
+message GetResponse {
+    optional int32 timestamp=1;
+    optional int32 status=2;
+    optional string value=3;
+}
+
+message PopulateRequest {
+    optional string dataset=1;
+}
+
+message PopulateResponse {
+    optional string status=1;
+}
+
+service KeyValueStore {
+    rpc set(SetRequest) returns (SetResponse);
+    rpc get(GetRequest) returns (GetResponse);
+    rpc populate(PopulateRequest) returns (PopulateResponse);
+}
