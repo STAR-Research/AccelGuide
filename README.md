@@ -5,6 +5,17 @@
 
 `accelguide.py` is a comprehensive performance analysis tool that profiles application call chains and categorizes functions to identify optimization opportunities. It uses Linux `perf` to collect branch trace data and generates detailed visualizations to help understand where cycles are being spent.  
 
+## Replicating Results (Summary)
+To quickly replicate AccelGuide's characterization results, install all necessary prerequisites (see below & `apps/README.md`) and run the following commands:
+```bash
+cd apps
+./build_all.sh
+./profile_servers.sh
+cd ..
+python3 accelguide.py --mode=analyse --programs redis mica memcached --batch
+```
+
+
 ## Features
 
 -  **Function Categorization**: Automatically categorizes functions into acceleration domains:

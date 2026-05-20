@@ -1,4 +1,4 @@
-import symbolizer
+# import symbolizer
 # import perf_data_pb2
 import collections
 import seaborn as sns
@@ -13,11 +13,14 @@ import subprocess
 import argparse
 import os
 
-PERF_DATA_LOCATION = "./perf.data"
-PERF_PROTO_LOCATION = "./perf.proto"
+PERF_DATA_LOCATION = os.path.join(os.path.dirname(os.path.abspath(__file__)), "perf.data")
+PERF_PROTO_LOCATION = os.path.join(os.path.dirname(os.path.abspath(__file__)), "perf.proto")
 
-
-uncat_file = "./uncategorized"
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+BUCKETIZATION_DIR = os.path.join(SCRIPT_DIR, "bucketization")
+UNCAT_FILE = os.path.join(SCRIPT_DIR, "uncategorized")
+DATA_DIR = os.path.join(SCRIPT_DIR, "data")
+RESULTS_DIR = os.path.join(SCRIPT_DIR, "results")
 
 tax_categories = [
     "compress",
@@ -78,7 +81,8 @@ plt.rcParams['savefig.dpi'] = 300
 file_contents = {}
 
 for tax in tax_categories:
-    with open(f"bucketization/{tax}_keywords", "r") as f:
+    keyword_file = os.path.join(BUCKETIZATION_DIR, f"{tax}_keywords")
+    with open(keyword_file, "r") as f:
         file_contents[tax] = f.readlines()
 
 memo = {}
@@ -93,7 +97,7 @@ def bucketize(function_name):
             if func in function_name:
                 memo[function_name] = tax
                 return tax
-    with open(uncat_file, "a") as uncat:
+    with open(UNCAT_FILE, "a") as uncat:
         uncat.write(function_name + "\n")
     memo[function_name] = "application_logic"
     return "application_logic"
@@ -1084,22 +1088,22 @@ def last_paren_index(str):
         
 def collect(pid, record_interval, program_name, granularity="function"):
     #sudo perf record -j any_call,any_ret
-    os.makedirs("data", exist_ok=True)
+    os.makedirs(DATA_DIR, exist_ok=True)
     branch_filter_select = {"function": "any_call,any_ret",
                             "dbb": "any"}
     branch_filter = branch_filter_select[granularity]
-    output_file = f"data/{program_name}_{granularity}.data"
+    output_file = os.path.join(DATA_DIR, f"{program_name}_{granularity}.data")
     exec_arr = ["perf", "record",
                 "-j", branch_filter,
                 "-p", str(pid),
                 "-o", output_file,
                 "--", "sleep", str(record_interval)]
     subprocess.run(exec_arr)
-    
+
 
 def convert(program_name, granularity="function"):
-    input_file = f"data/{program_name}_{granularity}.data"
-    output_file = f"data/{program_name}_{granularity}.txt"
+    input_file = os.path.join(DATA_DIR, f"{program_name}_{granularity}.data")
+    output_file = os.path.join(DATA_DIR, f"{program_name}_{granularity}.txt")
     exec_arr = ["perf", "script",
                 "-i", input_file,
                 "-F", "brstacksym"]
@@ -1109,9 +1113,9 @@ def convert(program_name, granularity="function"):
 
 def categorize_chains(program_name, granularity="function"):
     """Categorize all functions in chains and print results."""
-    script_file = f"data/{program_name}_{granularity}.txt"
+    script_file = os.path.join(DATA_DIR, f"{program_name}_{granularity}.txt")
     if not os.path.exists(script_file):
-        script_file = "redis_call_only.txt"  # Fallback for backwards compatibility
+        script_file = os.path.join(SCRIPT_DIR, "redis_call_only.txt")  # Fallback for backwards compatibility
 
     print(f"Loading chains from {script_file}")
     chains = parse_script_file(script_file)
@@ -1156,9 +1160,9 @@ def categorize_chains(program_name, granularity="function"):
 
 def work(program_name, analyses, granularity="function"):
     # dependent_funcs = filter_dependents("dependent_mica")
-    script_file = f"data/{program_name}_{granularity}.txt"
+    script_file = os.path.join(DATA_DIR, f"{program_name}_{granularity}.txt")
     if not os.path.exists(script_file):
-        script_file = "redis_call_only.txt"  # Fallback for backwards compatibility
+        script_file = os.path.join(SCRIPT_DIR, "redis_call_only.txt")  # Fallback for backwards compatibility
     
     print("Generating chain cycle distribution")
     chains = parse_script_file(script_file)
@@ -1181,7 +1185,7 @@ def batch_work(program_names, analyses, granularity="function"):
     programs_chains_dict = {}
 
     for prog_name in program_names:
-        script_file = f"data/{prog_name}_{granularity}.txt"
+        script_file = os.path.join(DATA_DIR, f"{prog_name}_{granularity}.txt")
         if not os.path.exists(script_file):
             print(f"Warning: Script file not found for {prog_name}, skipping")
             continue
