@@ -40,3 +40,4 @@ grpc_core::metadata_detail
 grpc_core::MessageSizeParsedConfig
 grpc_core::HPackParser
 grpc_metadata_batch::MetadataMap
+grpc_core::promise_filter_detail

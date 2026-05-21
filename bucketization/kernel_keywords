@@ -396,8 +396,6 @@ ngx_resolve_name
 ngx_resolve_start
 ngx_get_connection
 syscall
-perform_transport_op_locked
-perform_stream_op_locked
 nanosleep
 usleep
 madvise

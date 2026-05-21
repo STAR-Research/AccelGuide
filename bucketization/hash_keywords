@@ -1,0 +1,6 @@
+MurmurHash3_x64_128		# Murmur hash
+SimpleStringDataComparator::hash_combine # Calls Murmur hash
+siphash_3u32                             # 
+mongo::canonical_query_encoder::computeHash # 
+runtime.strhash                          # Golang's string hashing
+absl::lts_20240116::hash_internal
