@@ -23,19 +23,16 @@ DATA_DIR = os.path.join(SCRIPT_DIR, "data")
 RESULTS_DIR = os.path.join(SCRIPT_DIR, "results")
 
 tax_categories = [
-    "compress",
-    # "hash",
+    "hash",
     "encryption",
-    # "kernel",
     "mem",
-    # "miscellaneous",
-    "sync",
     "serialization",
-    "rpc",
+    "compress",
     "c_libraries",
-    "kernel",
+    "rpc",
     "application_logic",
-
+    "sync",
+    "kernel",
 ]
 
 # Global color map for consistent visualization
@@ -45,8 +42,8 @@ COLOR_MAP = {
     "serialization": "#D3FF3F",
     "encryption": "#B7B7B7",
     "rpc": "#FFE3AB",
-    "sync": "#FFE3AB",
-    "synchronization": "#FFE3AB",
+    "sync": "#83B0DB",
+    "synchronization": "#83B0DB",
     "c_libraries": "#FFD0E2",
     "kernel": "#595959",
     "application_logic": "#000000",
@@ -399,6 +396,18 @@ def tax_heatmap(perf_sample_events, program_name="default", ip_to_func_name={}):
     plt.savefig(f"results/{program_name}_tax_heatmap.png", bbox_inches="tight")
 
 
+def cdf_points(values):
+    values = np.sort(np.asarray(values))
+    if values.size == 0:
+        return values, np.array([])
+    unique_vals, counts = np.unique(values, return_counts=True)
+    cumulative = np.cumsum(counts).astype(float) / values.size
+    if unique_vals[0] != 0:
+        unique_vals = np.concatenate(([0], unique_vals))
+        cumulative = np.concatenate(([0.0], cumulative))
+    return unique_vals, cumulative
+
+
 def plot_hops_cdf(chains, program_name="default"):
     """Plot CDF of back-and-forth hops per chain.
 
@@ -498,12 +507,14 @@ def plot_hops_cdf(chains, program_name="default"):
     os.makedirs("results", exist_ok=True)
     fig, ax = plt.subplots(figsize=(8, 5))
     for pair_id, counts in pairs_to_plot:
-        counts_arr = np.sort(np.array(counts))
-        cumulative = np.arange(1, len(counts_arr) + 1) / float(len(counts_arr))
-        ax.plot(counts_arr, cumulative, label=f"{pair_id} (n={len(counts_arr)})")
+        counts_arr = np.array(counts)
+        xs, cumulative = cdf_points(counts_arr)
+        ax.plot(xs, cumulative, label=f"{pair_id} (n={len(counts_arr)})")
 
     ax.set_xlabel("Number of Back-and-Forth Hops", fontsize=12)
     ax.set_ylabel("Cumulative Fraction of Chains", fontsize=12)
+    ax.set_xlim(left=0)
+    ax.set_ylim(bottom=0)
     ax.grid(True, linestyle='--', alpha=0.4)
     ax.legend(fontsize=8)
     plt.tight_layout()
@@ -669,12 +680,14 @@ def plot_hops_cdf_batch(programs_chains_dict):
         if filtered_pairs:
             pairs_sorted = sorted(filtered_pairs, key=lambda kv: len(kv[1]), reverse=True)
             for pair_id, counts in pairs_sorted[:10]:
-                counts_arr = np.sort(np.array(counts))
-                cumulative = np.arange(1, len(counts_arr) + 1) / float(len(counts_arr))
-                ax.plot(counts_arr, cumulative, label=f"{pair_id} (n={len(counts_arr)})")
+                counts_arr = np.array(counts)
+                xs, cumulative = cdf_points(counts_arr)
+                ax.plot(xs, cumulative, label=f"{pair_id} (n={len(counts_arr)})")
         
         ax.set_xlabel("Hops", fontsize=12)
         ax.set_ylabel("CDF", fontsize=12)
+        ax.set_xlim(left=0)
+        ax.set_ylim(bottom=0)
         ax.set_title(prog, fontsize=14)
         ax.grid(True, alpha=0.3)
         if filtered_pairs:
@@ -692,7 +705,7 @@ def tax_heatmap_batch(programs_chains_dict):
     """Create subplots of tax heatmap for multiple programs."""
     programs = sorted(programs_chains_dict.keys())
     n_progs = len(programs)
-    fig, axes = plt.subplots(1, n_progs, figsize=(max(8, 6*n_progs), 6))
+    fig, axes = plt.subplots(1, n_progs, figsize=(max(8, 6*n_progs), 6), layout='constrained')
     if n_progs == 1:
         axes = [axes]
     
@@ -750,7 +763,7 @@ def tax_heatmap_batch(programs_chains_dict):
         first_heatmap = axes[0].collections[0]
         fig.colorbar(first_heatmap, ax=axes, orientation='vertical', fraction=0.05, pad=0.04, label='Average hops')
 
-    plt.tight_layout()
+    # plt.constrained_layout()
     os.makedirs("results", exist_ok=True)
     plt.savefig("results/batch_tax_heatmap.png", bbox_inches="tight")
     plt.cla()
@@ -802,10 +815,25 @@ def tax_bars_batch(programs_chains_dict):
     # Add "others" to the category list
     all_cats = list(tax_cats) + ["others"]
 
+    def label_color_for_hex(hexcolor):
+        h = hexcolor.lstrip('#')
+        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        lum = 0.299 * r + 0.587 * g + 0.114 * b
+        return 'black' if lum > 186 else 'white'
+
     for idx, cat in enumerate(all_cats):
         vals = np.array([data[prog][idx] for prog in programs])
         color = COLOR_MAP.get(cat, "#000000")
-        ax.barh(y_pos, vals, left=left, label=display_name(cat), color=color)
+        bars = ax.barh(y_pos, vals, left=left, label=display_name(cat), color=color)
+        
+        # Add percentage labels to segments >= 1%
+        for i, (bar_val, bar) in enumerate(zip(vals, bars)):
+            if bar_val >= 1.0:
+                x_pos = left[i] + bar_val / 2
+                y_pos_bar = bar.get_y() + bar.get_height() / 2
+                lbl_color = label_color_for_hex(color) if color else 'white'
+                ax.text(x_pos, y_pos_bar, f'{bar_val:.1f}%', ha='center', va='center', fontsize=8, color=lbl_color, fontweight='bold')
+        
         left += vals
 
     ax.set_yticks(y_pos)
@@ -824,8 +852,8 @@ def tax_bars_batch(programs_chains_dict):
 
 def chain_combining_batch(programs_chains_dict):
     """Batch chain combining: single plot with program labels on each bar."""
-    accel_candidates = ["rpc", "serialization", "compress"]
-    skippable = set(["c_libraries"])
+    accel_candidates = ["rpc", "serialization", "compress", "sync"]
+    skippable = set(["mem", "hash", "c_libraries", "miscellaneous"])
     
     all_pattern_cycles = {}  # (program, rpc_id) -> cycles
     overall_cycles_per_prog = {}
@@ -939,9 +967,10 @@ def chain_combining_batch(programs_chains_dict):
         for prog in programs:
             key = (prog, rpc_id)
             cycles = all_pattern_cycles.get(key, [0, 0, 0])
-            rpc_total += sum(cycles)
-        if total_cycles > 0 and (rpc_total / total_cycles) * 100 >= 0.5:
-            filtered_rpc_ids.append(rpc_id)
+            overall_cycles = overall_cycles_per_prog.get(prog, 0)
+            if overall_cycles > 0 and sum(cycles) / overall_cycles >= 0.005:
+                filtered_rpc_ids.append(rpc_id)
+                break
     all_rpc_ids = filtered_rpc_ids
 
     os.makedirs("results", exist_ok=True)
@@ -998,6 +1027,7 @@ def chain_combining_batch(programs_chains_dict):
 
     y_pos = 0
     for prog_idx, prog in enumerate(programs):
+        overall_cycles = overall_cycles_per_prog.get(prog, 0)
         active_rpc_ids = prog_active_rpc_ids[prog]
 
         if not active_rpc_ids:  # Skip program if no active chains
@@ -1013,8 +1043,8 @@ def chain_combining_batch(programs_chains_dict):
             vals = np.array(vals)
 
             # Convert to percentages
-            if total_cycles > 0:
-                pcts = (vals / total_cycles) * 100
+            if overall_cycles > 0:
+                pcts = (vals / overall_cycles) * 100
             else:
                 pcts = vals
 
@@ -1027,12 +1057,12 @@ def chain_combining_batch(programs_chains_dict):
 
             # Add percentage labels on each segment
             for i, (bar, pct) in enumerate(zip(bars, pcts)):
-                if pct >= 3.0:  # Only show label if segment is 3% or wider
+                if pct >= 1.0:  # Only show label if segment is 2% or wider
                     width = bar.get_width()
                     x_pos = lefts[i] + width / 2
                     y_pos_bar = bar.get_y() + bar.get_height() / 2
                     lbl_color = label_color_for_hex(col) if col is not None else 'white'
-                    ax.text(x_pos, y_pos_bar, f'{pct:.1f}%', ha='center', va='center', fontsize=8, color=lbl_color, fontweight='bold')
+                    ax.text(x_pos, y_pos_bar, f'{pct:.0f}%', ha='center', va='center', fontsize=8, color=lbl_color, fontweight='bold')
 
             lefts += pcts
 
@@ -1164,7 +1194,6 @@ def categorize_chains(program_name, granularity="function"):
 
 
 def work(program_name, analyses, granularity="function"):
-    # dependent_funcs = filter_dependents("dependent_mica")
     script_file = os.path.join(DATA_DIR, f"{program_name}_{granularity}.txt")
     if not os.path.exists(script_file):
         script_file = os.path.join(SCRIPT_DIR, "redis_call_only.txt")  # Fallback for backwards compatibility
@@ -1180,9 +1209,6 @@ def work(program_name, analyses, granularity="function"):
     tax_bars(chains, program_name)
     print("Generating heatmap")
     tax_heatmap(chains, program_name)
-    # rpc_chaining(chains[:100], ip_to_func_name)
-    # with open("memo.pickle", "wn") as f:
-    #     pickle.dump(memo, f)
 
 
 def batch_work(program_names, analyses, granularity="function"):
