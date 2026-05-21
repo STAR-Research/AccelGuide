@@ -6,7 +6,7 @@
 `accelguide.py` is a comprehensive performance analysis tool that profiles application call chains and categorizes functions to identify optimization opportunities. It uses Linux `perf` to collect branch trace data and generates detailed visualizations to help understand where cycles are being spent.  
 
 ## Replicating Results (Summary)
-To quickly replicate AccelGuide's characterization results, install all necessary prerequisites (see below & `apps/README.md`) and run the following commands:
+To replicate AccelGuide's characterization results, install all necessary prerequisites (see below & `apps/README.md`), download [our traces](https://drive.google.com/drive/folders/1vF0PZPTsPYryq89RqGEemIZ9jF3nS55b?usp=sharing) into the `data` directory, and run the following commands:
 ```bash
 cd apps
 ./build_all.sh
