@@ -11,7 +11,7 @@ build_project() {
     local dir="$2"
     local build_dir="$3"
 
-    echo "\n=== Building ${name} ==="
+    printf '\n=== Building %s ===\n' "${name}"
     mkdir -p "$build_dir"
     pushd "$build_dir" >/dev/null
     cmake ..
@@ -35,4 +35,4 @@ build_project "memcached-grpc" "$ROOT_DIR/memcached_grpc" "$ROOT_DIR/memcached_g
 build_project "mica_grpc" "$ROOT_DIR/mica_grpc" "$ROOT_DIR/mica_grpc/build"
 build_project "redis_grpc" "$ROOT_DIR/redis_grpc" "$ROOT_DIR/redis_grpc/build"
 
-echo "\nAll apps built successfully."
+printf '\nAll apps built successfully.\n'

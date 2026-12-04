@@ -20,6 +20,7 @@
 #include <sys/mman.h>
 #include <linux/limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -69,7 +70,19 @@ static struct mehcached_shm_entry mehcached_shm_entries[MEHCACHED_SHM_MAX_ENTRIE
 static struct mehcached_shm_mapping mehcached_shm_mappings[MEHCACHED_SHM_MAX_MAPPINGS];
 static size_t mehcached_shm_used_memory;
 
-static const char *mehcached_shm_path_prefix = "/home/msrancic/huge/mehcached_shm_";
+// Directory for MICA's page files; should be a hugetlbfs mount.
+// Override with the MICA_SHM_DIR environment variable (default: /mnt/huge).
+static char mehcached_shm_path_prefix[PATH_MAX];
+
+static
+void
+mehcached_shm_init_path_prefix(void)
+{
+	const char *dir = getenv("MICA_SHM_DIR");
+	if (dir == NULL || dir[0] == '\0')
+		dir = "/mnt/huge";
+	snprintf(mehcached_shm_path_prefix, PATH_MAX, "%s/mehcached_shm_", dir);
+}
 
 size_t
 mehcached_shm_adjust_size(size_t size)
@@ -163,6 +176,8 @@ mehcached_shm_init(size_t page_size, size_t num_numa_nodes, size_t num_pages_to_
 	size_t page_id;
 	size_t numa_node;
 
+	mehcached_shm_init_path_prefix();
+	printf("using page files at %s*\n", mehcached_shm_path_prefix);
 	printf("cleaning up existing files\n");
 	mehcached_clean_files();
 

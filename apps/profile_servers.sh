@@ -10,9 +10,14 @@ DATASET="$ROOT_DIR/kvs_client_grpc/build/kvs_dataset.data"
 DST_FILE="$ROOT_DIR/kvs_client_grpc/build/benchmark.dst"
 LOG_DIR="$ROOT_DIR/logs"
 FIFO_FILE="$ROOT_DIR/client.fifo"
-RECORD_INTERVAL=60
+RECORD_INTERVAL="${RECORD_INTERVAL:-60}"   # seconds of profiling per service
+TRACE_DIR="${TRACE_DIR:-$ROOT_DIR/../data}"   # where collected traces are written
 BENCHMARK_CMD="benchmark 1 10000 $DATASET $DST_FILE 20 10000"
-MICA_THREADS="${MICA_THREADS:-4}"
+MICA_THREADS="${MICA_THREADS:-4}"   # MICA needs 4 GB of 2 MB hugepages per thread
+export MICA_SHM_DIR="${MICA_SHM_DIR:-/mnt/huge}"   # hugetlbfs mount used by MICA
+
+# gRPC honors proxy variables even for the local Unix socket used here.
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY grpc_proxy all_proxy ALL_PROXY
 
 mkdir -p "$LOG_DIR"
 mkdir -p "$(dirname "$DATASET")"
@@ -174,8 +179,8 @@ kill_background() {
 
 profile_server() {
     local name="$1"
-    echo "Profiling server PID $SERVER_PID for "$RECORD_INTERVAL" seconds"
-    run_accelguide --mode collect --programName "$name" --pid "$SERVER_PID" --record-interval "$RECORD_INTERVAL"
+    echo "Profiling server PID $SERVER_PID for $RECORD_INTERVAL seconds"
+    run_accelguide --mode collect --programName "$name" --pid "$SERVER_PID" --record-interval "$RECORD_INTERVAL" --data-dir "$TRACE_DIR"
 }
 
 run_case() {
@@ -219,7 +224,9 @@ if [[ ! -x "$REDIS_SERVER" ]]; then
     exit 1
 fi
 
-run_case "memcached" "$MEMCACHED_SERVER" "$ROOT_DIR/memcached_grpc/build" "memcached"
+MEMCACHED_ARGS=()
+if [[ $EUID -eq 0 ]]; then MEMCACHED_ARGS=(-u root); fi   # memcached refuses to run as root otherwise
+run_case "memcached" "$MEMCACHED_SERVER" "$ROOT_DIR/memcached_grpc/build" "memcached" "${MEMCACHED_ARGS[@]}"
 mkfifo "$FIFO_FILE"
 run_case "mica" "$MICA_SERVER" "" "mica" "--threads" "$MICA_THREADS"
 mkfifo "$FIFO_FILE"

@@ -1251,8 +1251,11 @@ if __name__ == "__main__":
     parser.add_argument("--granularity", choices=["function", "dbb"], default="function", help="Granularity level for collection")
     parser.add_argument("--analyses", nargs="+", help="List of analyses to perform")
     parser.add_argument("--record-interval", type=int, default=10, help="Recording interval in seconds (for collect mode)")
+    parser.add_argument("--data-dir", type=str, help="Directory for traces (default: data/ next to this script)")
     
     args = parser.parse_args()
+    if args.data_dir:
+        DATA_DIR = os.path.abspath(args.data_dir)
     
     if args.mode == "collect":
         if args.pid is None:
