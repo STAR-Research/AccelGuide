@@ -1,215 +1,117 @@
+# AccelGuide
 
-# AccelGuide - Performance Analysis Tool
+AccelGuide is the open-source implementation of Scout, the profiler from our
+HPCA 2027 paper, *Scout: Profiling to Guide Acceleration at Scale*. It
+collects Intel LBR branch traces with Linux `perf`, labels each function with
+a category (RPC, serialization, compression, memory, synchronization,
+C libraries, kernel, or application logic), and plots where cycles go across
+function sequences.
 
-  
+## Reproducing the paper's results
 
-`accelguide.py` is a comprehensive performance analysis tool that profiles application call chains and categorizes functions to identify optimization opportunities. It uses Linux `perf` to collect branch trace data and generates detailed visualizations to help understand where cycles are being spent.  
+The experiments analyze LBR traces of Memcached, MICA, and Redis that we
+provide, so no special hardware is needed.
 
-## Replicating Results (Summary)
-To replicate AccelGuide's characterization results, install all necessary prerequisites (see below & `apps/README.md`), download [our traces](https://drive.google.com/drive/folders/1vF0PZPTsPYryq89RqGEemIZ9jF3nS55b?usp=sharing) into the `data` directory, and run the following commands:
-```bash
-cd apps
-./build_all.sh
-./profile_servers.sh
-cd ..
-sudo chown -R <username> data
-python3 accelguide.py --mode=analyse --programs redis mica memcached --batch
-```
+1. Download [our traces](https://drive.google.com/drive/folders/1vF0PZPTsPYryq89RqGEemIZ9jF3nS55b?usp=sharing)
+   into `data/`: `memcached_function.txt`, `mica_function.txt`, and
+   `redis_function.txt`.
+2. Install the Python dependencies (`numpy`, `matplotlib`, `seaborn`) and
+   check that the traces are in place:
+   ```bash
+   ./setup.sh
+   ```
+3. Run all experiments:
+   ```bash
+   ./run_all.sh
+   ```
 
+`run_all.sh` writes these plots to `results/run-<timestamp>/`:
 
-## Features
+| Figure in paper | Analysis | Output file |
+|---|---|---|
+| Fig. 5 | Cycles spent in each function category | `batch_tax_bars.png` |
+| Fig. 7(a) | CDF of cycles taken by each function sequence | `batch_chain_cdf.png` |
+| Fig. 8 | Heatmap of calls between key function pairs | `batch_tax_heatmap.png` |
+| Fig. 9 | Cycles in back-to-back network-function sequences | `batch_chain_pattern_cycles.png` |
+| Fig. 10(b) | CDF of back-and-forth network-function executions | `batch_hops_cdf_pairs.png` |
 
--  **Function Categorization**: Automatically categorizes functions into acceleration domains:
-    - Memory operations
-    - Compression
-    - Serialization
-    - Encryption
-    - RPC
-    - Synchronization
-    - C Libraries
-    - Kernel
-    - Application Logic
--  **Multiple Analysis Types**:
-    - Chain CDF: Distribution of cycles across call chains
-    - Hops CDF: Back-and-forth transitions between categories
-    - Tax Breakdown: Starting function categories
-    - Heatmaps: Transitions between category pairs
-    - Chain Pattern Cycles: Acceleration opportunities (stacked bar charts with hierarchical program view)
--  **Batch Analysis**: Compare multiple programs side-by-side
--  **Customizable Granularity**:
-    - Function-level analysis
-    - Dynamic Basic Block (DBB) level analysis
+Figs. 5, 7(a), 8, and 9 show production services in the paper; these plots
+apply the same analyses to Memcached, MICA, and Redis. The analysis is
+deterministic, so the output matches the reference plots in `results/`.
 
-## Installation
+## Collecting your own traces
 
-### Requirements
-
-- Linux with `perf` tools installed
-- Python 3.x with dependencies:
-```bash
-pip install matplotlib seaborn numpy
-```
-
-
-## Usage
-
-### Data Collection
+To profile Memcached, MICA, and Redis yourself (bare-metal Intel CPU with LBR
+required):
 
 ```bash
-python  accelguide.py  --mode  collect  --pid <PID> --programName <NAME> --granularity  function
+./setup.sh --with-collection
+./run_all.sh --collect
 ```
 
-Arguments:
+See [`COLLECTION.md`](COLLECTION.md) for requirements, options, and
+troubleshooting.
 
--  `--pid`: Process ID to profile
--  `--programName`: Name for the program (used in output filenames)
--  `--granularity`: `function` (default) or `dbb`
--  `--record-interval`: Recording duration in seconds (default: 10)
+## Profiling other applications
 
-### Operation Classification
-AccelGuide ships with a default set of categorizations. To analyze new applications, one would need to extend these as follows:
-
-1. Create a `bucketization/` directory with keyword files for categorization:
-
-```
-bucketization/
-├── mem_keywords
-├── compress_keywords
-├── serialization_keywords
-├── encryption_keywords
-├── rpc_keywords
-├── sync_keywords
-├── c_libraries_keywords
-├── kernel_keywords
-└── application_logic_keywords
-```
-
-2. Each keyword file should contain function names or patterns (one per line) that identify functions in that category. Lines starting with `#` are comments.
-3. To incrementally check how many functions have been categorized, run AccelGuide with:
-```
-python3 accelguide.py --mode categorize --programName redis
-```
-This command will produce a file called `uncategorized` in the root AccelGuide directory showing which functions are yet to be provided a category. Users can use the `uncategorized` file to assist with populating the category files. It also produces a report showing which category each function is categorized to, along with a summary:
-```
-================================================================================
-Summary by Category:
-================================================================================
-  Application Logic      624 functions
-  C Libraries            558 functions
-  Compress               182 functions
-  Kernel                 137 functions
-  Memory                 189 functions
-  RPC                   2474 functions
-  Serialization          355 functions
-  Synchronization        236 functions
-================================================================================
-```
-
-
-### Single Program Analysis
-
-#### Collect Performance Data
-  
-
-#### Analyze Existing Data
+**Collect** a trace from a running process:
 
 ```bash
-python  accelguide.py  --mode  analyse  --programName <NAME>
+python3 accelguide.py --mode collect --pid <PID> --programName <NAME>
 ```
-This generates all analysis visualizations in the `results/` directory. Requires that the processed perf data file is present in the `data/` directory (e.g., `data/redis_function`)
 
-### Batch Analysis (Multiple Programs)
+This records LBR call and return branches with `perf` and writes
+`data/<NAME>_function.txt`. Options: `--record-interval S` (seconds,
+default 10), `--granularity dbb` (all taken branches instead of calls and
+returns), and `--data-dir DIR` (write somewhere other than `data/`).
 
-#### Collect data for multiple programs:
+**Categorize** functions. Each file in `bucketization/` (`rpc_keywords`,
+`compress_keywords`, …) lists one keyword per line; `#` starts a comment. A
+function gets the first category with a keyword that appears in its name;
+functions matching no keyword count as application logic. To list them:
+
 ```bash
-python  accelguide.py  --mode  collect  --pid <PID1> --programName <NAME1> --granularity  function
-python  accelguide.py  --mode  collect  --pid <PID2> --programName <NAME2> --granularity  function
+python3 accelguide.py --mode categorize --programName <NAME>
 ```
 
-#### Analyze all programs together:
+This prints a per-category summary and writes unmatched functions to
+`uncategorized`, so you can add keywords for them.
+
+**Analyze** one program, or several side by side:
 
 ```bash
-python  accelguide.py  --mode  analyse  --batch  --programs <NAME1> <NAME2> ...
+python3 accelguide.py --mode analyse --programName <NAME>
+python3 accelguide.py --mode analyse --batch --programs <NAME1> <NAME2> ...
 ```
 
-## Output Files
+Plots go to `results/` (prefixed with `<NAME>_` or `batch_`) and overwrite
+files with the same name, including the reference plots. Use `--data-dir` to
+read traces from another directory.
 
-All visualizations are saved in the `results/` directory: 
+## Reading the plots
 
-### Single Program Mode
-
--  `{programName}_chain_cdf.png` - Chain cycle distribution
--  `{programName}_hops_cdf_pairs.png` - Back-and-forth hop patterns
--  `{programName}_chain_pattern_cycles.png` - Chained acceleration opportunities (stacked bar chart)
--  `{programName}_tax_bars.png` - Starting function categories
--  `{programName}_tax_heatmap.png` - Category transition patterns
-
-  
-
-### Batch Mode
-
--  `batch_chain_cdf.png` - Side-by-side chain CDFs
--  `batch_hops_cdf_pairs.png` - Side-by-side hop patterns
--  `batch_chain_pattern_cycles.png` - Hierarchical acceleration opportunities
--  `batch_tax_bars.png` - Stacked starting category comparison
--  `batch_tax_heatmap.png` - Side-by-side transition patterns
-
-  
-
-## Understanding the Visualizations
-
-### Chain Pattern Cycles
-
--  **X-axis**: Percentage of total cycles
--  **Y-axis**: Chain types (combinations of acceleration categories)
--  **Hierarchical view**: Programs grouped with their chain types
--  **Colored segments**: Different acceleration categories
--  **Labels**: Percentage labels (≥3%) show cycle consumption
--  **Dividing lines**: Separate program groups
-**What it shows**: Which combinations of acceleration-domain functions consume the most cycles, organized by program. Use this to identify which operations would benefit most from optimization.
-
-### Tax Heatmap
-
--  **Rows/Columns**: Acceleration categories
--  **Cell values**: Average number of function calls between categories
--  **Annotation**: Count of chains with paths between categories
-
-  **What it shows**: How often functions transition between categories, revealing dependencies and coupling.
-
-
-### Tax Breakdown
-
--  **X-axis**: Acceleration categories
--  **Y-axis**: Percent of samples
--  **Bars**: Starting function category distribution
-
-**What it shows**: Which operations typically start execution - useful for understanding entry points.
-
-### Chain CDF
--  **X-axis**: Percent of chains
--  **Y-axis**: Percent of cycles
-
-**What it shows**: Whether execution is distributed (curved) or concentrated (steep). Steep curves indicate a few chains consume most cycles.
-
-### Hops CDF
--  **X-axis**: Number of back-and-forth executions
--  **Y-axis**:  Percent of chains
-
-**What it shows**: How much interleaving happens between categories - high hop counts indicate significant data movement overheads.
+- **`*_tax_bars.png`:** share of `perf` samples in each category, based on
+  the most recent function in each sample.
+- **`*_chain_cdf.png`:** cumulative share of cycles across function
+  sequences; a steep curve means a few sequences take most cycles.
+- **`*_tax_heatmap.png`:** for each pair of categories, the average number of
+  calls between them (color) and the number of sequences containing both
+  (annotation).
+- **`*_chain_pattern_cycles.png`:** share of cycles in each combination of
+  RPC, serialization, compression, and synchronization functions that execute
+  back-to-back.
+- **`*_hops_cdf_pairs.png`:** for each pair of categories, how many times
+  execution switches back and forth between them within a sequence.
 
 ## Troubleshooting
 
-### "No pattern_cycles to plot"
+- **"No pattern_cycles to plot":** the recording was too short or the process
+  was idle; collect again with a longer `--record-interval`.
+- **`perf` permission errors:** run
+  `sudo sysctl -w kernel.perf_event_paranoid=0`, or collect with `sudo`.
 
-- Recording interval was too short or process wasn't active
-- Try collecting with longer `--record-interval`
+## License
 
-### Missing categories in visualizations
-
-- Check that `bucketization/` directory exists with all keyword files
-- Verify keyword files have correct function names
-
-### Permission denied when running perf
-
-- May need `sudo` or proper perf permissions
-- Check: `cat /proc/sys/kernel/perf_event_paranoid`
+AccelGuide is released under the MIT License (see [`LICENSE`](LICENSE)). The
+bundled Memcached (BSD-3-Clause), MICA (Apache-2.0), and Redis 7.4.1
+(RSALv2/SSPLv1) keep their original licenses.
