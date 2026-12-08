@@ -2,7 +2,7 @@
 #
 # run_all.sh -- one-click experiment workflow for the Scout (AccelGuide)
 # artifact. Analyzes the provided LBR traces for Memcached, MICA, and Redis
-# and produces the five plots used for claims C1-C5.
+# and produces the plots for Figs. 5, 7(a), 8, 9, and 10(b).
 #
 #   ./run_all.sh            Analyze the provided traces in data/ (default).
 #   ./run_all.sh --collect  Customization: collect new traces on this
@@ -151,6 +151,12 @@ if ! (cd "$OUT_DIR" && python3 "$ROOT_DIR/accelguide.py" --mode analyse --batch 
 fi
 mv "$OUT_DIR"/results/*.png "$OUT_DIR"/
 rmdir "$OUT_DIR/results"
+# Figs. 9 and 10(b) in the paper's style, with the plotted values as CSV.
+if ! python3 "$ROOT_DIR/paper_figures.py" --data-dir "$TRACE_DIR" --out "$OUT_DIR" \
+        >>"$LOG_FILE" 2>&1; then
+    tail -n 20 "$LOG_FILE" >&2
+    die "plotting Figs. 9 and 10(b) failed; see $LOG_FILE"
+fi
 
 # ---------------------------------------------------------------- record
 {
@@ -171,18 +177,18 @@ rmdir "$OUT_DIR/results"
 # ---------------------------------------------------------------- summary
 step "Done in $(( (SECONDS - START) / 60 )) min $(( (SECONDS - START) % 60 )) s"
 missing=0
-while IFS='|' read -r file claim; do
+while IFS='|' read -r file figure; do
     if [[ -s "$OUT_DIR/$file" ]]; then
-        printf '    %-32s %s\n' "$file" "$claim"
+        printf '    %-24s %s\n' "$file" "$figure"
     else
-        printf '    %-32s \033[31mMISSING\033[0m\n' "$file"; missing=1
+        printf '    %-24s \033[31mMISSING\033[0m\n' "$file"; missing=1
     fi
 done <<'EOF'
-batch_chain_pattern_cycles.png|C1: back-to-back chains (Fig. 9)
-batch_hops_cdf_pairs.png|C2: back-and-forth CDFs (Fig. 10(b))
-batch_tax_bars.png|C3: cycles per category (cf. Fig. 5)
-batch_tax_heatmap.png|C4: category-pair heatmaps (cf. Fig. 8)
-batch_chain_cdf.png|C5: cycles across chains (cf. Fig. 7(a))
+batch_tax_bars.png|Fig. 5
+batch_chain_cdf.png|Fig. 7(a)
+batch_tax_heatmap.png|Fig. 8
+fig9_open_source.pdf|Fig. 9 (Memcached, MICA, Redis bars)
+fig10b_mica.pdf|Fig. 10(b)
 EOF
 info ""
 info "Plots and run details: ${OUT_DIR#"$ROOT_DIR"/}/"
