@@ -117,3 +117,13 @@ read traces from another directory.
 AccelGuide is released under the MIT License (see [`LICENSE`](LICENSE)). The
 bundled Memcached (BSD-3-Clause), MICA (Apache-2.0), and Redis 7.4.1
 (RSALv2/SSPLv1) keep their original licenses.
+
+## Citation
+
+```latex
+@inproceedings{rancic:hpca27:accelguide,
+title={{AccelGuide: Profiling to Guide Acceleration at Scale}},
+author={Rancic, Mihailo and Imran, Talha and Kolli, Aasheesh and Chang, Jichuan and Ranganathan, Parthasarathy and Sriraman, Akshitha},
+booktitle={International Symposium on High-Performance Computer Architecture},
+year={2027}}
+```
