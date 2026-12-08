@@ -32,15 +32,13 @@ provide, so no special hardware is needed.
 | Fig. 5 | Cycles spent in each function category | `batch_tax_bars.png` |
 | Fig. 7(a) | CDF of cycles taken by each function sequence | `batch_chain_cdf.png` |
 | Fig. 8 | Heatmap of calls between key function pairs | `batch_tax_heatmap.png` |
-| Fig. 9 | Cycles in back-to-back network-function sequences | `fig9_open_source.pdf` |
-| Fig. 10(b) | CDF of back-and-forth network-function executions | `fig10b_mica.pdf` |
+| Fig. 9 | Cycles in back-to-back network-function sequences | `batch_chain_pattern_cycles.png` |
+| Fig. 10(b) | CDF of back-and-forth network-function executions | `fig10b_mica.png` |
 
 Figs. 5, 7(a), and 8 show production services in the paper; these plots
-apply the same analyses to Memcached, MICA, and Redis. For Figs. 9 and
-10(b), `paper_figures.py` reproduces the open-source parts of the paper's
-figures in the same style (the Memcached, MICA, and Redis bars of Fig. 9,
-and Fig. 10(b)) and writes the plotted values to `fig9_open_source.csv` and
-`fig10b_mica.csv`. The analysis is deterministic, so for the provided traces
+apply the same analyses to Memcached, MICA, and Redis.
+`batch_chain_pattern_cycles.png` reproduces the Memcached, MICA, and Redis
+bars of Fig. 9, and `paper_figures.py` reproduces Fig. 10(b). The analysis is deterministic, so for the provided traces
 these values match the reference outputs in `results/`.
 
 ## Collecting your own traces
