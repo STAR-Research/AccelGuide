@@ -396,6 +396,18 @@ def tax_heatmap(perf_sample_events, program_name="default", ip_to_func_name={}):
     plt.savefig(f"results/{program_name}_tax_heatmap.png", bbox_inches="tight")
 
 
+# Minimum number of back-and-forth runs for a pair to appear in the hops CDF.
+# The network-function pairs the figure is about use a lower minimum so they
+# are shown even when they are less frequent in a given program.
+HOPS_MIN_RUNS = 100
+HOPS_PAIRS_OF_INTEREST = {"compress+rpc", "rpc+serialization", "rpc+sync"}
+HOPS_MIN_RUNS_OF_INTEREST = 50
+
+
+def hops_min_runs(pid):
+    return HOPS_MIN_RUNS_OF_INTEREST if pid in HOPS_PAIRS_OF_INTEREST else HOPS_MIN_RUNS
+
+
 def cdf_points(values):
     values = np.sort(np.asarray(values))
     if values.size == 0:
@@ -446,7 +458,11 @@ def plot_hops_cdf(chains, program_name="default"):
         curr_hops = 0
         for c in cats:
             if c in skippable:
-                # treat application logic / kernel as a boundary
+                # a skippable category ends the current pair: record it
+                # before resetting, otherwise the run is silently dropped
+                if len(b2b_cats) >= 2:
+                    pid = "+".join(sorted(b2b_cats))
+                    hops_per_pair[pid].append(curr_hops)
                 b2b_cats = []
                 curr_hops = 0
                 continue
@@ -483,13 +499,14 @@ def plot_hops_cdf(chains, program_name="default"):
         print("No pairwise hops found to plot")
         return
 
-    # Filter pairs: drop any pair that contains application logic and those with <100 instances
+    # Filter pairs: drop any pair that contains application logic and those with
+    # too few instances (see hops_min_runs)
     filtered_pairs = []
     for pid, counts in hops_per_pair.items():
         parts = pid.split("+") if isinstance(pid, str) else []
         if "application_logic" in parts:
             continue
-        if len(counts) < 100:
+        if len(counts) < hops_min_runs(pid):
             continue
         # drop pairs where all observed hop counts are 1 or less
         if max(counts) <= 1:
@@ -497,7 +514,7 @@ def plot_hops_cdf(chains, program_name="default"):
         filtered_pairs.append((pid, counts))
 
     if not filtered_pairs:
-        print("No pairs meet the filtering criteria (exclude application_logic, min 100 instances)")
+        print("No pairs meet the filtering criteria (exclude application_logic, minimum run count)")
         return
 
     pairs_sorted = sorted(filtered_pairs, key=lambda kv: len(kv[1]), reverse=True)
@@ -640,6 +657,11 @@ def plot_hops_cdf_batch(programs_chains_dict):
             curr_hops = 0
             for c in cats:
                 if c in skippable:
+                    # a skippable category ends the current pair: record it
+                    # before resetting, otherwise the run is silently dropped
+                    if len(b2b_cats) >= 2:
+                        pid = "+".join(sorted(b2b_cats))
+                        hops_per_pair[pid].append(curr_hops)
                     b2b_cats = []
                     curr_hops = 0
                     continue
@@ -671,12 +693,12 @@ def plot_hops_cdf_batch(programs_chains_dict):
             parts = pid.split("+")
             if "application_logic" in parts:
                 continue
-            if len(counts) < 100:
+            if len(counts) < hops_min_runs(pid):
                 continue
             if max(counts) <= 1:
                 continue
             filtered_pairs.append((pid, counts))
-        
+
         if filtered_pairs:
             pairs_sorted = sorted(filtered_pairs, key=lambda kv: len(kv[1]), reverse=True)
             for pair_id, counts in pairs_sorted[:10]:
