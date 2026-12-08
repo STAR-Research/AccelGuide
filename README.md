@@ -1,7 +1,7 @@
 # AccelGuide
 
-AccelGuide is the open-source implementation of Scout, the profiler from our
-HPCA 2027 paper, *Scout: Profiling to Guide Acceleration at Scale*. It
+AccelGuide is the open-source implementation of the profiler from our
+HPCA 2027 paper, *AccelGuide: Profiling to Guide Acceleration at Scale*. It
 collects Intel LBR branch traces with Linux `perf`, labels each function with
 a category (RPC, serialization, compression, memory, synchronization,
 C libraries, kernel, or application logic), and plots where cycles go across
@@ -39,7 +39,7 @@ Figs. 5, 7(a), and 8 show production services in the paper; these plots
 apply the same analyses to Memcached, MICA, and Redis.
 `batch_chain_pattern_cycles.png` reproduces the Memcached, MICA, and Redis
 bars of Fig. 9, and `paper_figures.py` reproduces Fig. 10(b). The analysis is deterministic, so for the provided traces
-these values match the reference outputs in `results/`.
+these values match the reference outputs in `reference/`.
 
 ## Collecting your own traces
 
