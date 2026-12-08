@@ -151,11 +151,11 @@ if ! (cd "$OUT_DIR" && python3 "$ROOT_DIR/accelguide.py" --mode analyse --batch 
 fi
 mv "$OUT_DIR"/results/*.png "$OUT_DIR"/
 rmdir "$OUT_DIR/results"
-# Figs. 9 and 10(b) in the paper's style, with the plotted values as CSV.
+# Fig. 10(b) in the paper's style.
 if ! python3 "$ROOT_DIR/paper_figures.py" --data-dir "$TRACE_DIR" --out "$OUT_DIR" \
         >>"$LOG_FILE" 2>&1; then
     tail -n 20 "$LOG_FILE" >&2
-    die "plotting Figs. 9 and 10(b) failed; see $LOG_FILE"
+    die "plotting Fig. 10(b) failed; see $LOG_FILE"
 fi
 
 # ---------------------------------------------------------------- record
@@ -179,16 +179,16 @@ step "Done in $(( (SECONDS - START) / 60 )) min $(( (SECONDS - START) % 60 )) s"
 missing=0
 while IFS='|' read -r file figure; do
     if [[ -s "$OUT_DIR/$file" ]]; then
-        printf '    %-24s %s\n' "$file" "$figure"
+        printf '    %-32s %s\n' "$file" "$figure"
     else
-        printf '    %-24s \033[31mMISSING\033[0m\n' "$file"; missing=1
+        printf '    %-32s \033[31mMISSING\033[0m\n' "$file"; missing=1
     fi
 done <<'EOF'
 batch_tax_bars.png|Fig. 5
 batch_chain_cdf.png|Fig. 7(a)
 batch_tax_heatmap.png|Fig. 8
-fig9_open_source.pdf|Fig. 9 (Memcached, MICA, Redis bars)
-fig10b_mica.pdf|Fig. 10(b)
+batch_chain_pattern_cycles.png|Fig. 9 (Memcached, MICA, Redis bars)
+fig10b_mica.png|Fig. 10(b)
 EOF
 info ""
 info "Plots and run details: ${OUT_DIR#"$ROOT_DIR"/}/"

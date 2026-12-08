@@ -72,6 +72,42 @@ CATEGORY_DISPLAY_MAP = {
 def display_name(category):
     return CATEGORY_DISPLAY_MAP.get(category, category.replace("_", " ").title())
 
+# Paper style (same as paper_figures.py), used by batch_hops_cdf_pairs.png and
+# batch_chain_pattern_cycles.png.
+PROGRAM_DISPLAY_MAP = {"memcached": "Memcached", "mica": "MICA", "redis": "Redis"}
+PAPER_CATEGORIES = [  # (category, legend label, color), stacking order as in Fig. 9
+    ("rpc", "RPC", "#FFE3AB"),
+    ("serialization", "Serialization", "#D3FF3F"),
+    ("compress", "Compression", "#7F7F7F"),
+    ("sync", "Synchronization", "#83B0DB"),
+]
+PAPER_GRID_COLOR = "#DDDDDD"
+PAPER_PNG_DPI = 600
+
+
+def program_display_name(program):
+    return PROGRAM_DISPLAY_MAP.get(program, program)
+
+
+def paper_style(font):
+    """rc settings of the paper figures; use as `with paper_style(7): ...`."""
+    return plt.rc_context({
+        "font.family": "sans-serif",
+        "font.sans-serif": ["Arial", "Helvetica", "Liberation Sans", "DejaVu Sans"],
+        "font.size": font,
+        "pdf.fonttype": 42, "ps.fonttype": 42,
+    })
+
+
+def paper_axes(ax, spines=("top", "right")):
+    """Light grid, thin axes, no top/right spines, as in the paper figures."""
+    for s in spines:
+        ax.spines[s].set_visible(False)
+    for s in ("left", "bottom"):
+        ax.spines[s].set_linewidth(0.6)
+    ax.tick_params(length=2, width=0.6)
+    ax.set_axisbelow(True)
+
 plt.rcParams['figure.dpi'] = 300
 plt.rcParams['savefig.dpi'] = 300
 
@@ -625,14 +661,11 @@ def plot_hops_cdf_batch(programs_chains_dict):
     from collections import defaultdict
     
     programs = sorted(programs_chains_dict.keys())
-    n_progs = len(programs)
-    fig, axes = plt.subplots(1, n_progs, figsize=(max(8, 4*n_progs), 5))
-    if n_progs == 1:
-        axes = [axes]
-    
+    panels = []  # (program, [(pair, counts), ...]) in plotting order
+
     skippable = set(["mem", "hash", "c_libraries", "miscellaneous", "kernel"])
     
-    for ax, prog in zip(axes, programs):
+    for prog in programs:
         chains = programs_chains_dict[prog]
         hops_per_pair = defaultdict(list)
         
@@ -699,28 +732,91 @@ def plot_hops_cdf_batch(programs_chains_dict):
                 continue
             filtered_pairs.append((pid, counts))
 
-        if filtered_pairs:
-            pairs_sorted = sorted(filtered_pairs, key=lambda kv: len(kv[1]), reverse=True)
-            for pair_id, counts in pairs_sorted[:10]:
-                counts_arr = np.array(counts)
-                xs, cumulative = cdf_points(counts_arr)
-                ax.plot(xs, cumulative, label=f"{pair_id} (n={len(counts_arr)})")
-        
-        ax.set_xlabel("Hops", fontsize=12)
-        ax.set_ylabel("CDF", fontsize=12)
-        ax.set_xlim(left=0)
-        ax.set_ylim(bottom=0)
-        ax.set_title(prog, fontsize=14)
-        ax.grid(True, alpha=0.3)
-        if filtered_pairs:
-            ax.legend(fontsize=8)
-    
-    plt.tight_layout()
-    os.makedirs("results", exist_ok=True)
-    plt.savefig("results/batch_hops_cdf_pairs.png", bbox_inches="tight")
-    plt.cla()
-    plt.clf()
+        pairs_sorted = sorted(filtered_pairs, key=lambda kv: len(kv[1]), reverse=True)
+        panels.append((prog, pairs_sorted[:10]))
+
+    with paper_style(7):
+        _plot_hops_cdf_panels(panels)
     print("Saved batch hops CDF to results/batch_hops_cdf_pairs.png")
+
+
+# Fig. 10(b) style for the hops CDF: (legend label, color) per pair
+HOPS_PAIR_STYLE = {
+    "compress+rpc": (("Compression", "RPC"), "#B4A7E5"),
+    "rpc+serialization": (("Serialization", "RPC"), "#FF00FF"),
+    "rpc+sync": (("RPC", "Synchronization"), "#48BBC4"),
+}
+HOPS_OTHER_COLORS = ["#E69F00", "#009E73", "#D55E00", "#0072B2", "#CC79A7", "#999999"]
+
+
+def _hops_legend_entry(color, left, right, font):
+    """Legend line + 'left <-> right', as in paper_figures.py."""
+    from matplotlib.lines import Line2D
+    from matplotlib.offsetbox import DrawingArea, HPacker, TextArea
+    from matplotlib.patches import FancyArrowPatch
+    cap = 0.72 * font
+    line = DrawingArea(11, cap, 0, 0)
+    line.add_artist(Line2D([0, 11], [cap / 2, cap / 2], color=color, lw=2.4,
+                           solid_capstyle="butt"))
+    arrow = DrawingArea(7, cap, 0, 0)
+    arrow.add_artist(FancyArrowPatch((0.3, cap / 2), (6.7, cap / 2),
+                                     arrowstyle="<|-|>,head_length=1.5,head_width=0.75",
+                                     lw=0.45, color="black", shrinkA=0, shrinkB=0))
+    return HPacker(children=[line, TextArea(left), arrow, TextArea(right)],
+                   align="baseline", pad=0, sep=1.2)
+
+
+def _plot_hops_cdf_panels(panels, font=7):
+    """One Fig. 10(b)-style panel per program, with a shared legend on top."""
+    from matplotlib.offsetbox import AnchoredOffsetbox, HPacker
+
+    # Style per pair: the paper's for the network-function pairs, others in order
+    pair_ids = [p for p in HOPS_PAIR_STYLE if any(p == q for _, ps in panels for q, _ in ps)]
+    pair_ids += sorted({q for _, ps in panels for q, _ in ps} - set(pair_ids))
+    styles, k = {}, 0
+    for pid in pair_ids:
+        if pid in HOPS_PAIR_STYLE:
+            styles[pid] = HOPS_PAIR_STYLE[pid]
+        else:
+            a, b = pid.split("+")
+            styles[pid] = ((display_name(a), display_name(b)), HOPS_OTHER_COLORS[k % len(HOPS_OTHER_COLORS)])
+            k += 1
+
+    longest = max((max(c) for _, ps in panels for _, c in ps), default=0)
+    xmax = max(15, 5 * int(np.ceil(longest / 5)))
+    n = max(1, len(panels))
+    fig, axes = plt.subplots(1, n, figsize=(1.75 * n + 0.35, 2.0), squeeze=False)
+    axes = axes[0]
+    for i, (ax, (prog, pairs)) in enumerate(zip(axes, panels)):
+        for pid, counts in pairs:
+            # CDF at every hop count, flat to the right edge, as in Fig. 10(b)
+            arr = np.asarray(counts, dtype=int)
+            ys = list(100.0 * np.cumsum(np.bincount(arr)) / arr.size)
+            ys += [ys[-1]] * (xmax + 1 - len(ys))
+            ax.plot(np.arange(len(ys)), ys, color=styles[pid][1], lw=1.6,
+                    solid_capstyle="round", clip_on=False)
+        ax.set_xlim(0, xmax)
+        ax.set_ylim(0, 100)
+        ax.set_xticks(list(range(0, xmax + 1, 5)))
+        ax.set_yticks([0, 25, 50, 75, 100])
+        ax.set_yticklabels([f"{v}%" for v in (0, 25, 50, 75, 100)] if i == 0 else [])
+        if i == 0:
+            ax.set_ylabel("CDF")
+        ax.set_xlabel("Back-and-forth executions")
+        ax.set_title(program_display_name(prog), fontsize=font)
+        ax.grid(color=PAPER_GRID_COLOR, lw=0.5)
+        paper_axes(ax)
+
+    entries = [_hops_legend_entry(styles[p][1], *styles[p][0], font) for p in pair_ids]
+    fig.tight_layout(rect=(0, 0, 1, 0.93), w_pad=0.8)
+    if entries:
+        fig.add_artist(AnchoredOffsetbox(
+            loc="upper center", frameon=False, pad=0.2, borderpad=0,
+            child=HPacker(children=entries, align="top", pad=0, sep=10),
+            bbox_to_anchor=(0.5, 1.0), bbox_transform=fig.transFigure))
+    os.makedirs("results", exist_ok=True)
+    fig.savefig("results/batch_hops_cdf_pairs.png", dpi=PAPER_PNG_DPI)
+    plt.close(fig)
 
 
 def tax_heatmap_batch(programs_chains_dict):
@@ -995,117 +1091,89 @@ def chain_combining_batch(programs_chains_dict):
                 break
     all_rpc_ids = filtered_rpc_ids
 
-    os.makedirs("results", exist_ok=True)
-    fig, ax = plt.subplots(figsize=(10, max(6, len(all_rpc_ids) * len(programs) * 0.3)))
-
-    color_map = COLOR_MAP
-
-    def label_color_for_hex(hexcolor):
-        h = hexcolor.lstrip('#')
-        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
-        lum = 0.299 * r + 0.587 * g + 0.114 * b
-        return 'black' if lum > 186 else 'white'
-
-    # Create hierarchical y-axis: programs on outer level, rpc_ids on inner level
-    # First pass: determine which rpc_ids are active for each program
+    # Bars to draw: every chain type with cycles in that program
     prog_active_rpc_ids = {}
     for prog in programs:
-        active = []
-        for rpc_id in all_rpc_ids:
-            has_data = False
-            for accel_idx, accel in enumerate(accel_candidates):
-                key = (prog, rpc_id)
-                cycles = all_pattern_cycles.get(key, [0, 0, 0])
-                if accel_idx < len(cycles) and cycles[accel_idx] > 0:
-                    has_data = True
-                    break
-            if has_data:
-                active.append(rpc_id)
-        prog_active_rpc_ids[prog] = active
+        prog_active_rpc_ids[prog] = [
+            rpc_id for rpc_id in all_rpc_ids
+            if any(c > 0 for c in all_pattern_cycles.get((prog, rpc_id), [0]))]
 
-    y_pos = 0
-    bar_width = 0.8
-    group_spacing = 1.0  # spacing between program groups
-    program_dividers = []  # Track positions for dividing lines
-
-    for prog_idx, prog in enumerate(programs):
-        prog_start = y_pos
-        active_rpc_ids = prog_active_rpc_ids[prog]
-
-        if not active_rpc_ids:  # Skip program if no active chains
-            continue
-
-        for rpc_id in active_rpc_ids:
-            y_pos += bar_width
-
-        # Add program label at the center of its group
-        program_y = prog_start + (y_pos - prog_start) / 2
-        ax.text(-0.5, program_y, prog, ha='right', va='center', fontweight='bold', fontsize=10)
-
-        # Record position for dividing line (after this program group)
-        program_dividers.append(y_pos)
-
-        y_pos += group_spacing  # spacing between program groups
-
-    y_pos = 0
-    for prog_idx, prog in enumerate(programs):
+    # Percent of the program's cycles per category, largest bars first
+    groups = []
+    for prog in programs:
         overall_cycles = overall_cycles_per_prog.get(prog, 0)
-        active_rpc_ids = prog_active_rpc_ids[prog]
+        bars = []
+        for rpc_id in prog_active_rpc_ids[prog]:
+            cycles = all_pattern_cycles[(prog, rpc_id)]
+            pcts = {accel: (100.0 * cycles[i] / overall_cycles if overall_cycles else cycles[i])
+                    for i, accel in enumerate(accel_candidates) if cycles[i] > 0}
+            bars.append(pcts)
+        if bars:
+            groups.append((program_display_name(prog), sorted(bars, key=lambda b: -sum(b.values()))))
 
-        if not active_rpc_ids:  # Skip program if no active chains
-            continue
-
-        lefts = np.zeros(len(active_rpc_ids))
-        for accel_idx, accel in enumerate(accel_candidates):
-            vals = []
-            for rpc_id in active_rpc_ids:
-                key = (prog, rpc_id)
-                cycles = all_pattern_cycles.get(key, [0, 0, 0])
-                vals.append(cycles[accel_idx])
-            vals = np.array(vals)
-
-            # Convert to percentages
-            if overall_cycles > 0:
-                pcts = (vals / overall_cycles) * 100
-            else:
-                pcts = vals
-
-            col = color_map.get(accel, None)
-
-            # Calculate y positions for this program across its active rpc_ids
-            offsets = [y_pos + i * bar_width for i in range(len(active_rpc_ids))]
-
-            bars = ax.barh(offsets, pcts, bar_width, left=lefts, label=display_name(accel) if prog_idx == 0 else None, color=col, alpha=0.8 if prog_idx > 0 else 1.0)
-
-            # Add percentage labels on each segment
-            for i, (bar, pct) in enumerate(zip(bars, pcts)):
-                if pct >= 1.0:  # Only show label if segment is 2% or wider
-                    width = bar.get_width()
-                    x_pos = lefts[i] + width / 2
-                    y_pos_bar = bar.get_y() + bar.get_height() / 2
-                    lbl_color = label_color_for_hex(col) if col is not None else 'white'
-                    ax.text(x_pos, y_pos_bar, f'{pct:.0f}%', ha='center', va='center', fontsize=8, color=lbl_color, fontweight='bold')
-
-            lefts += pcts
-
-        y_pos += len(active_rpc_ids) * bar_width + group_spacing
-
-    # Remove y-axis tick labels, keep only the program labels
-    ax.set_yticks([])
-    ax.set_yticklabels([])
-
-    # Draw dividing lines between program groups
-    for divider_y in program_dividers[:-1]:  # Exclude the last one
-        ax.axhline(y=divider_y, color='gray', linestyle='-', linewidth=0.8, alpha=0.5)
-
-    ax.set_xlabel("Percent of Cycles (%)", fontsize=12)
-    ax.set_ylabel("Program / Chain Type", fontsize=12, labelpad=60)
-    ax.legend(fontsize=8, loc='upper right')
-    plt.tight_layout()
-    plt.savefig("results/batch_chain_pattern_cycles.png", bbox_inches="tight")
-    plt.cla()
-    plt.clf()
+    with paper_style(6.5):
+        _plot_chain_pattern_cycles(groups)
     print("Saved batch chain combining to results/batch_chain_pattern_cycles.png")
+
+
+def _plot_chain_pattern_cycles(groups):
+    """Fig. 9 style (as in paper_figures.py): one stacked bar per chain type."""
+    font, row, width = 6.5, 0.065, 3.4      # font size, inches per bar, figure width
+    left_m, right_m, gap_bars = 0.22, 0.98, 0.35   # narrower left margin than Fig. 9: short names
+    # Gaps only where a one-bar program's label would touch a divider line
+    rows, spans, gaps, y = [], [], [], 0.0
+    for i, (name, bars) in enumerate(groups):
+        gap = 0.0
+        if i:
+            gap = gap_bars * ((len(bars) == 1) + (len(groups[i - 1][1]) == 1)) / 2
+        y += gap
+        gaps.append(gap)
+        start = y
+        for bar in bars:
+            rows.append((y, bar))
+            y += 1
+        spans.append((name, start, y))
+    longest = max((sum(b.values()) for _, b in rows), default=0)
+    xmax = max(30, 10 * int(np.ceil(longest / 10)))
+    height = row * y + 0.55
+    fig, ax = plt.subplots(figsize=(width, height))
+
+    for yy, bar in rows:
+        left = 0.0
+        for key, _, color in PAPER_CATEGORIES:
+            v = bar.get(key, 0)
+            if v <= 0:
+                continue
+            ax.barh(yy, v, left=left, height=1.0, color=color, edgecolor="none", zorder=2)
+            if v >= 0.9 and round(v) >= 1:
+                ax.text(left + v / 2, yy, f"{v:.0f}", ha="center", va="center", fontsize=font - 0.5,
+                        color="white" if color == "#7F7F7F" else "black", zorder=3)
+            left += v
+
+    reach = xmax * left_m / (right_m - left_m)  # from x = 0 to the figure's left edge
+    for i, (name, a, b) in enumerate(spans):
+        ax.text(-0.02 * xmax, (a + b - 1) / 2, name, ha="right", va="center")
+        if i:
+            sep = a - gaps[i] / 2 - 0.5
+            ax.plot([-reach, xmax], [sep, sep], color="#BBBBBB", lw=0.5, clip_on=False, zorder=1)
+
+    ax.set_ylim(y - 0.5, -0.6)
+    ax.set_xlim(0, xmax)
+    ax.set_xticks(list(range(0, xmax + 1, 10)))
+    ax.set_yticks([])
+    ax.set_xlabel("% Cycles")
+    ax.grid(axis="x", color=PAPER_GRID_COLOR, lw=0.5, zorder=0)
+    paper_axes(ax, spines=("top", "right", "left"))
+    ax.axvline(0, color="black", lw=0.6, zorder=3)
+
+    handles = [plt.Rectangle((0, 0), 1, 1, color=c) for _, _, c in PAPER_CATEGORIES]
+    fig.legend(handles, [l for _, l, _ in PAPER_CATEGORIES], loc="upper center", ncol=len(handles),
+               frameon=False, handlelength=0.8, handletextpad=0.3, columnspacing=0.8,
+               bbox_to_anchor=(0.5, 1.0))
+    fig.subplots_adjust(left=left_m, right=right_m, top=1 - 0.2 / height, bottom=0.31 / height)
+    os.makedirs("results", exist_ok=True)
+    fig.savefig("results/batch_chain_pattern_cycles.png", dpi=PAPER_PNG_DPI)
+    plt.close(fig)
     
 def parse_script_file(path):
     chains = []
